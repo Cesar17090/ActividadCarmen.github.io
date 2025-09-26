@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funcional por lote y flujo continuo</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Playfair Display', serif;
+    background: linear-gradient(to right, rgba(2, 58, 80, 0.7), rgba(4, 100, 120, 0.5));
+    margin: 0;
+    padding: 20px;
+    color: #2b2b2b;
+  }
+  header {
+    background: rgba(2, 58, 80, 0.6);
+    padding: 20px;
+    text-align: center;
+    color: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 2.8em;
+    font-weight: 700;
+  }
+  .container {
+    max-width: 700px;
+    margin: 30px auto;
+    padding: 20px;
+    background-color: rgba(244, 249, 249, 0.95);
+    border-radius: 15px;
+    border: 3px solid rgba(4, 100, 120, 0.6);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  }
+  .instructions h2 {
+    font-family: 'Lora', serif;
+    font-size: 1.6em;
+    border-bottom: 2px solid rgba(4, 100, 120, 0.7);
+    padding-bottom: 5px;
+    margin-top: 0;
+  }
+  .instructions p { font-style: italic; }
+  button {
+    display: inline-block;
+    width: 100%;
+    padding: 15px;
+    background-color: rgba(4, 100, 120, 0.7);
+    color: white;
+    font-size: 1.2em;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+    margin-top: 20px;
+  }
+  button:hover { background-color: rgba(3, 86, 101, 0.8); }
+  .hidden { display: none; }
+  .question { font-size: 1.3em; margin-bottom: 10px; }
+  .answer { font-size: 1.1em; }
+  #hangman { max-width: 400px; text-align: center; }
+  #hangmanCanvas {
+    display: block;
+    margin: 10px auto;
+    border: 1px solid rgba(2, 58, 80, 0.6);
+    border-radius: 8px;
+    background-color: #f9f9f9;
+  }
+  #usedLetters { margin-top: 10px; font-size: 1em; color: #02637f; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Actividad didactica</h1>
+</header>
+
+<div class="container instructions" id="instructions">
+  <h2>Instrucciones</h2>
+  <p>Esta actividad consta de 2 partes, la primera es un quiz de 10 preguntas (las preguntas son faciles, si sacas mas de 4 mal es porque estas bien mens@, al terminar de responderlas tendras tus resultados) y la segunda parte es un ahorcado
+
+    y contaras con 6 vidas, las palabras son relacionadas al tema y cada persona tendra una palabra distinta
+  </p>
+  <button onclick="startQuiz()">Continuar</button>
+</div>
+
+<div class="container hidden" id="quiz">
+  <div id="question-container"></div>
+  <button onclick="nextQuestion()">Siguiente</button>
+</div>
+
+<div class="container hidden" id="quizResult">
+  <h2>Resultados del Quiz</h2>
+  <p id="scoreText"></p>
+  <ul id="mistakesList"></ul>
+  <button onclick="startHangman()">Continuar</button>
+</div>
+
+<div class="container hidden" id="hangman">
+  <h2>Ahorcado</h2>
+  <canvas id="hangmanCanvas" width="200" height="200"></canvas>
+  <p id="wordDisplay"></p>
+  <p>Intentos restantes: <span id="attempts"></span></p>
+  <p>Letras usadas: <span id="usedLetters"></span></p>
+  <input type="text" id="letterInput" maxlength="1">
+  <button onclick="guessLetter()">Adivinar</button>
+</div>
+
+<script>
+  // === QUIZ 10 PREGUNTAS ===
+  const questions = [
+    {question: "¿Qué caracteriza a la producción por lotes?", answers: ["Se produce de manera continua", "Se fabrican cantidades específicas en tiempo determinado", "No requiere planificación"], correct: 1},
+    {question: "¿Qué es un flujo continuo?", answers: ["Producción que no se detiene y es constante", "Producción de productos en lotes pequeños", "Producción artesanal con mucho tiempo de preparación"], correct: 0},
+    {question: "¿Cuál produce más rápido?", answers: ["Flujo continuo", "Por lote", "Ambos igual"], correct: 0},
+    {question: "¿Cuál es más flexible para cambiar de producto?", answers: ["Flujo continuo", "Por lote", "Ninguno"], correct: 1},
+    {question: "¿Qué proceso necesita más automatización?", answers: ["Flujo continuo", "Por lote", "Ninguno"], correct: 0},
+    {question: "¿Qué caracteriza a un proceso por lote respecto al inventario?", answers: ["Se puede almacenar mientras se producen otros lotes", "No necesita almacenamiento", "Produce siempre sin detenerse"], correct: 0},
+    {question: "¿Qué caracteriza a la producción en flujo continuo?", answers: ["Se producen productos en pequeñas cantidades", "El proceso no se detiene y se hace todo de forma constante", "Se produce según la demanda diaria"], correct: 1},
+    {question: "¿Qué ventaja tiene el proceso por lote frente al flujo continuo?", answers: ["Permite cambios frecuentes de producto", "Produce más rápido", "Requiere menos planificación"], correct: 0},
+    {question: "¿Qué caracteriza al flujo continuo respecto al desperdicio?", answers: ["Genera menos desperdicio", "Genera más desperdicio", "No tiene impacto en el desperdicio"], correct: 0},
+    {question: "¿Quien es el alumn@ favorito de la maestra Carmen?", answers: ["Nadie, no tiene favoritos", "Quiere a todos por igual", "Obviamente Cesar"], correct: 2}
+  ];
+  let currentQuestion = 0;
+  let score = 0;
+  let mistakes = [];
+
+  function startQuiz() {
+    document.getElementById("instructions").classList.add("hidden");
+    document.getElementById("quiz").classList.remove("hidden");
+    showQuestion();
+  }
+
+  function showQuestion() {
+    const container = document.getElementById("question-container");
+    container.innerHTML = "";
+    const q = questions[currentQuestion];
+    const questionElem = document.createElement("div");
+    questionElem.className = "question";
+    questionElem.textContent = q.question;
+    container.appendChild(questionElem);
+    q.answers.forEach((answer, index) => {
+      const label = document.createElement("label");
+      label.className = "answer";
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "answer";
+      input.value = index;
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(answer));
+      container.appendChild(label);
+      container.appendChild(document.createElement("br"));
+    });
+  }
+
+  function nextQuestion() {
+    const selected = document.querySelector("input[name='answer']:checked");
+    if (selected) {
+      if (parseInt(selected.value) === questions[currentQuestion].correct) score++;
+      else mistakes.push({
+        question: questions[currentQuestion].question,
+        correct: questions[currentQuestion].answers[questions[currentQuestion].correct]
+      });
+      currentQuestion++;
+      if (currentQuestion < questions.length) showQuestion();
+      else showQuizResults();
+    } else alert("No te hagas wey y responde :)");
+  }
+
+  function showQuizResults() {
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("quizResult").classList.remove("hidden");
+    document.getElementById("scoreText").textContent = `Acertaste ${score} de ${questions.length} preguntas.`;
+    const mistakesList = document.getElementById("mistakesList");
+    mistakesList.innerHTML = "";
+    if (mistakes.length > 0) {
+      mistakes.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = `❌ ${item.question} → Respuesta correcta: ${item.correct}`;
+        mistakesList.appendChild(li);
+      });
+    } else mistakesList.innerHTML = "<li>¡No tuviste errores! </li>";
+  }
+
+  // === AHORCADO 8 PALABRAS ===
+  const words = ["producción","eficiencia","capacidad","lote","continuo","flexibilidad","inventario","calidad"];
+  let selectedWord, attempts, displayWord, usedLetters;
+
+  function startHangman() {
+    document.getElementById("quizResult").classList.add("hidden");
+    document.getElementById("hangman").classList.remove("hidden");
+    selectedWord = words[Math.floor(Math.random() * words.length)];
+    attempts = 6;
+    usedLetters = [];
+    displayWord = "_ ".repeat(selectedWord.length);
+    document.getElementById("wordDisplay").textContent = displayWord;
+    document.getElementById("attempts").textContent = attempts;
+    document.getElementById("usedLetters").textContent = "";
+    drawHangman();
+  }
+
+  function guessLetter() {
+    const input = document.getElementById("letterInput");
+    const letter = input.value.toLowerCase();
+    input.value = "";
+    if (!letter || usedLetters.includes(letter)) return;
+    usedLetters.push(letter);
+    document.getElementById("usedLetters").textContent = usedLetters.join(", ");
+
+    if (selectedWord.includes(letter)) {
+      let newDisplay = "";
+      for (let i = 0; i < selectedWord.length; i++) {
+        newDisplay += (selectedWord[i] === letter || displayWord[2*i] !== "_") ? selectedWord[i] + " " : "_ ";
+      }
+      displayWord = newDisplay;
+      document.getElementById("wordDisplay").textContent = displayWord;
+      if (!displayWord.includes("_")) alert("¡Ganaste, felicidades es tu primer logro en la vida!");
+    } else {
+      attempts--;
+      document.getElementById("attempts").textContent = attempts;
+      drawHangman();
+      if (attempts === 0) {
+        alert("Ni para eso sirves :(, La palabra era: " + selectedWord);
+        location.reload(); // Reinicia la página
+      }
+    }
+  }
+
+  function drawHangman() {
+    const canvas = document.getElementById("hangmanCanvas");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    ctx.strokeStyle = "#02637f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(10, 180); ctx.lineTo(150, 180);
+    ctx.moveTo(40, 180); ctx.lineTo(40, 20);
+    ctx.lineTo(100, 20); ctx.lineTo(100, 40);
+    ctx.stroke();
+
+    const errors = 6 - attempts;
+    if(errors>0){ ctx.beginPath(); ctx.arc(100, 55, 15,0,Math.PI*2); ctx.stroke(); } // cabeza
+    if(errors>1){ ctx.beginPath(); ctx.moveTo(100,70); ctx.lineTo(100,120); ctx.stroke(); } // cuerpo
+    if(errors>2){ ctx.beginPath(); ctx.moveTo(100,80); ctx.lineTo(80,100); ctx.stroke(); } // brazo izq
+    if(errors>3){ ctx.beginPath(); ctx.moveTo(100,80); ctx.lineTo(120,100); ctx.stroke(); } // brazo der
+    if(errors>4){ ctx.beginPath(); ctx.moveTo(100,120); ctx.lineTo(80,150); ctx.stroke(); } // pierna izq
+    if(errors>5){ ctx.beginPath(); ctx.moveTo(100,120); ctx.lineTo(120,150); ctx.stroke(); } // pierna der
+  }
+</script>
+</body>
+</html>
